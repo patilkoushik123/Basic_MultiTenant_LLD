@@ -43,8 +43,30 @@ Loose Coupling & Polymorphism: Instead of referencing concrete classes everywher
  * Poor scalability: Every new gateway requires changing the factory constructor and adding another manual mapping entry.
  * Tight coupling & clutter: The factory becomes tightly coupled to concrete classes and harder to read as providers grow.
  
- 
- 
+ Important points:
+ 1) Keeping routing logic out of the controller: Use Controllern just for incoming request rather than focusing on fetching data based on conditions such as @PostMapping(PaymentType=Razorpay) like this..rather than filtering out the condition based on request in controller only,let the request comes and push the data into factory class,let factory class will decide what the data is and based on that method call happens with respective instance
+ -> Why Avoiding Conditional Mapping / Filtering in the Controller Works Better
+No gateway-specific route clutter: Instead of splitting endpoints or writing if/else or condition checks by payment type inside the controller, a single clean endpoint receives the request payload (PaymentRequestDTO) and passes the data forward.
+Single place for routing decisions: PaymentGatewayFactory inspects the data (such as gatewayType) and chooses the matching gateway bean instance to call.
+Reusable across entry points: Because the routing logic lives in the factory/service layer rather than inside @RestController, non-HTTP callers (like an internal service, scheduled job, or event consumer) can reuse the exact same dispatch flow late.
+
+2) Passing Request/Tenant Data Cleanly Through Stateless Spring Beans: 
+Rather than sending data and data fields directly into the classes,lets factoryclass will decide the the data flow on which class it should go.
+lets take an example : if paymentType is paypal,based on paypal instance ,factory class helps in route the data request to paypal class and access the methods and perform the operation.
+
+If we mention fields in class itself,yes the factory class will do same thing as routing to specific class,but the disadvantage of mentioning fields in class is ,for suppose 
+if requesting happening at the same time as two request aqcuires the same class and same instance at time then values will be override,so based on request data ,will evaluate what instance required and perform operation.
+
+What happens if a bean stores per-request or per-tenant state as a field?
+Suppose RazorpayPaymentGateway had an instance field:
+// BAD on a singleton Spring bean — race condition across concurrent requests!
+@Component
+public class RazorpayPaymentGateway implements PaymentGateway {
+    private String currentTenantId;
+    private BigDecimal currentAmount;
+    ...
+}
+If tenant_001 (₹499) and tenant_002 (₹1999) hit the app at the same millisecond, Thread A and Thread B can overwrite each other's fields—causing data mix-ups or subtle concurrency bugs.
 */
 
 
@@ -69,5 +91,9 @@ public class PaymentGatewayFactory {
             throw new IllegalArgumentException("No PaymentGateway registered for: " + gatewayType);
         }
         gateway.PaymentProcess(tenantId, currency, amount);
+    }
+    
+    public void justAddingMethodForCommitTheCode() {
+    	System.out.println("It is Dummy Method No issue with the project flow");
     }
 }
